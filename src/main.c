@@ -552,7 +552,6 @@ int main(void)
                     const uint64_t dreq = obs_now.crypto_requests_total - obs_prev.crypto_requests_total;
                     const uint64_t dmsg = obs_now.crypto_messages_total - obs_prev.crypto_messages_total;
                     const uint64_t dxts = obs_now.xts_requests - obs_prev.xts_requests;
-                    const uint64_t dhmac = obs_now.hmac_requests - obs_prev.hmac_requests;
                     const uint64_t dbytes = (obs_now.hmac_bytes - obs_prev.hmac_bytes)
                                           + (obs_now.xts_sectors - obs_prev.xts_sectors) * 4096ull;
                     const uint64_t dcyc = obs_now.fpkg_crypto_request_cycles_total
