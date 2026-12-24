@@ -1316,6 +1316,8 @@ static int handle_crypto_request(uint64_t* regs)
     int fpu_entered = 0;
     struct crypto_message_mapping mapping = {0};
     METRIC_INC(crypto_requests_total);
+    uint64_t log_start = (FWVER >= 0x800) ? regs[RBX] : regs[R14];
+    KLOGK(KLOGK_URGENT, "P2 crypt req head=0x%lx", (unsigned long)log_start);
 
     /*
      * TODO(FW_PORT): at sceSblServiceCryptAsync's trap/call site, trace the
