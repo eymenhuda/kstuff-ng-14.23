@@ -1197,6 +1197,9 @@ static struct crypto_message_info inspect_crypto_message(
         if(key_idx < 0 || !get_fake_key(key_idx, key))
         {
             METRIC_INC(fpkg_reject_xts_non_fake);
+            KLOGK(KLOGK_URGENT, "P2 crypt reject xts handle=0x%lx idx=%d mask=0x%lx",
+                  (unsigned long)msg_data[5], key_idx,
+                  (unsigned long)__atomic_load_n(&shared_area.ready_mask, __ATOMIC_ACQUIRE));
         }
         else
         {
@@ -1217,6 +1220,9 @@ static struct crypto_message_info inspect_crypto_message(
         else if(key_idx < 0 || !get_fake_key(key_idx, key))
         {
             METRIC_INC(fpkg_reject_hmac_non_fake);
+            KLOGK(KLOGK_URGENT, "P2 crypt reject hmac handle=0x%lx idx=%d mask=0x%lx",
+                  (unsigned long)msg_data[20], key_idx,
+                  (unsigned long)__atomic_load_n(&shared_area.ready_mask, __ATOMIC_ACQUIRE));
         }
         else
         {
@@ -1230,6 +1236,9 @@ static struct crypto_message_info inspect_crypto_message(
     else
     {
         METRIC_INC(fpkg_reject_other_message);
+        KLOGK(KLOGK_URGENT, "P2 crypt reject other msg0=0x%lx msg1=0x%lx msg5=0x%lx",
+              (unsigned long)msg_data[0], (unsigned long)msg_data[1],
+              (unsigned long)msg_data[5]);
     }
     return (struct crypto_message_info){
         .kind = CRYPTO_MESSAGE_OTHER,
