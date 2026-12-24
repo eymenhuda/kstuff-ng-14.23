@@ -31,6 +31,53 @@ static int status_copyout(uint64_t kaddr, void* dst, size_t len)
 extern uint64_t kstuff_shared_area_kernel;
 #endif
 
+#if KSTUFF_OBS && KSTUFF_KELF_NO_TF && KSTUFF_FSELF_P3
+/* Read-only diagnostic: dump kernel text around verifySuperBlock/verifyImage
+ * to /data so the 14.23 call sites and SblPfs:sx lock return can be analyzed. */
+static void diag_dump_kernel_text(uint64_t kdata_base)
+{
+    enum { PRE = 0x800, POST = 0x200, LEN = PRE + POST };
+    static const uint64_t super_off = 0xa5f574ULL;
+    static const uint64_t image_off = 0xa611bcULL;
+    const uint64_t lr_super = kdata_base - super_off;
+    const uint64_t lr_image = kdata_base - image_off;
+    uint8_t buf[LEN];
+    struct {
+        uint64_t magic;
+        uint64_t kdata_base;
+        uint64_t lr_super;
+        uint64_t start_super;
+        uint64_t len_super;
+        uint64_t lr_image;
+        uint64_t start_image;
+        uint64_t len_image;
+    } hdr = {
+        0x4b44554d50313432ULL, /* "KDUMP142" */
+        kdata_base, lr_super, lr_super - PRE, LEN,
+        lr_image, lr_image - PRE, LEN,
+    };
+    int fd = open("/data/kverify_1423.bin", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if(fd < 0)
+    {
+        klog_printf("kstuff-ng: DIAG KDUMP open failed\n");
+        return;
+    }
+    int ok = 1;
+    if(write(fd, &hdr, sizeof(hdr)) != (ssize_t)sizeof(hdr))
+        ok = 0;
+    if(ok && (status_copyout(lr_super - PRE, buf, LEN)
+           || write(fd, buf, LEN) != (ssize_t)LEN))
+        ok = 0;
+    if(ok && (status_copyout(lr_image - PRE, buf, LEN)
+           || write(fd, buf, LEN) != (ssize_t)LEN))
+        ok = 0;
+    close(fd);
+    klog_printf("kstuff-ng: DIAG KDUMP %s lr_super=0x%lx lr_image=0x%lx len=0x%x\n",
+                ok ? "ok" : "failed", (unsigned long)lr_super,
+                (unsigned long)lr_image, (unsigned)LEN);
+}
+#endif
+
 #if KSTUFF_FSELF_P3
 /* klog_printf from this process blocks while a game is in the foreground, so the relay loop only queues lines.
    A klog thread and a file thread each drain their own queue; a panic still leaves the synced file. */
@@ -332,6 +379,10 @@ int main(void)
         klog_printf("kstuff-ng: core/hook initialization failed; power monitor not started\n");
         return 1;
     }
+
+#if KSTUFF_OBS && KSTUFF_KELF_NO_TF && KSTUFF_FSELF_P3
+    diag_dump_kernel_text(args->kdata_base_addr);
+#endif
 
     if(args->payloadout && *args->payloadout == 0)
     {
