@@ -524,6 +524,68 @@ int main(void)
                 (unsigned long)probe.cleanup_planted, (unsigned long)probe.cleanup_emulated,
                 (unsigned long)probe.cleanup_last_failure);
         }
+#if KSTUFF_OBS && KSTUFF_FSELF_P3
+        // OBS diagnostic build: once per second print UELF/trap/crypto counters as a delta, so
+        // an FPKG install in progress shows its trap count, software-crypto throughput and
+        // average cycles per request directly in /data/kstuff_p3.log.
+        if(p3_full_pass && kstuff_shared_area_kernel)
+        {
+            static struct kstuff_metrics obs_prev;
+            static uint64_t obs_prev_ms;
+            static int obs_have_prev;
+            struct kstuff_metrics obs_now;
+            if(!status_copyout(kstuff_shared_area_kernel + __builtin_offsetof(struct shared_area_layout, metrics),
+                               &obs_now, sizeof(obs_now)))
+            {
+                if(!obs_have_prev)
+                {
+                    obs_prev = obs_now;
+                    obs_prev_ms = p3_ms;
+                    obs_have_prev = 1;
+                }
+                else if(obs_now.crypto_requests_total != obs_prev.crypto_requests_total
+                     || obs_now.handle_entries != obs_prev.handle_entries
+                     || obs_now.fpkg_traps != obs_prev.fpkg_traps
+                     || obs_now.crypto_messages_total != obs_prev.crypto_messages_total)
+                {
+                    const uint64_t dt = p3_ms > obs_prev_ms ? p3_ms - obs_prev_ms : 0;
+                    const uint64_t dreq = obs_now.crypto_requests_total - obs_prev.crypto_requests_total;
+                    const uint64_t dmsg = obs_now.crypto_messages_total - obs_prev.crypto_messages_total;
+                    const uint64_t dxts = obs_now.xts_requests - obs_prev.xts_requests;
+                    const uint64_t dhmac = obs_now.hmac_requests - obs_prev.hmac_requests;
+                    const uint64_t dbytes = (obs_now.hmac_bytes - obs_prev.hmac_bytes)
+                                          + (obs_now.xts_sectors - obs_prev.xts_sectors) * 4096ull;
+                    const uint64_t dcyc = obs_now.fpkg_crypto_request_cycles_total
+                                        - obs_prev.fpkg_crypto_request_cycles_total;
+                    const uint64_t dxtscyc = obs_now.xts_cycles_total - obs_prev.xts_cycles_total;
+                    const uint64_t dhcyc = obs_now.handle_cycles_total - obs_prev.handle_cycles_total;
+                    const uint64_t dh = obs_now.handle_entries - obs_prev.handle_entries;
+                    const uint64_t mbps100 = dt ? dbytes / (dt * 10ull) : 0;
+                    const uint64_t avg_req = dreq ? dcyc / dreq : 0;
+                    const uint64_t avg_xts = dxts ? dxtscyc / dxts : 0;
+                    const uint64_t avg_handle = dh ? dhcyc / dh : 0;
+                    p3_relay("kstuff-ng: DIAG OBS dt_ms=%lu req=%lu(+%lu) msg=%lu(+%lu xts=%lu hmac=%lu other=%lu emu=%lu fallback=%lu fail=%lu) bytes=%lu(+%lu) mbps=%lu.%02lu avg_req_cyc=%lu avg_xts_cyc=%lu avg_handle_cyc=%lu max_req_cyc=%lu max_handle_cyc=%lu direct_sectors=%lu fallback_sectors=%lu trap_fpkg=%lu trap_fself=%lu\n",
+                        (unsigned long)dt, (unsigned long)obs_now.crypto_requests_total, (unsigned long)dreq,
+                        (unsigned long)obs_now.crypto_messages_total, (unsigned long)dmsg,
+                        (unsigned long)obs_now.crypto_messages_xts, (unsigned long)obs_now.crypto_messages_hmac,
+                        (unsigned long)obs_now.crypto_messages_other,
+                        (unsigned long)obs_now.crypto_requests_emulated,
+                        (unsigned long)obs_now.crypto_requests_fallback,
+                        (unsigned long)obs_now.crypto_requests_failed,
+                        (unsigned long)obs_now.hmac_bytes, (unsigned long)dbytes,
+                        (unsigned long)(mbps100 / 100), (unsigned long)(mbps100 % 100),
+                        (unsigned long)avg_req, (unsigned long)avg_xts, (unsigned long)avg_handle,
+                        (unsigned long)obs_now.fpkg_crypto_request_cycles_max,
+                        (unsigned long)obs_now.handle_cycles_max,
+                        (unsigned long)obs_now.xts_full_direct_sectors,
+                        (unsigned long)obs_now.xts_full_fallback_sectors,
+                        (unsigned long)obs_now.fpkg_traps, (unsigned long)obs_now.fself_traps);
+                    obs_prev = obs_now;
+                    obs_prev_ms = p3_ms;
+                }
+            }
+        }
+#endif
         P3_STAGE(P3_ST_SCOPES);
         if(kstuff_shared_area_kernel && p3_full_pass)
             relay_p2_scopes(kdata_base, scope_seen);
