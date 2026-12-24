@@ -332,7 +332,10 @@ enum {
     SHARED_IOCTL_COM_TRACK_CAP = 128,
 };
 
-#if KSTUFF_OBS || KSTUFF_FPKG_P2 || KSTUFF_FSELF_P3
+#if KSTUFF_OBS
+/* OBS adds the full metrics/log snapshot on top of the no-TF P2/P3/klogk state. */
+enum { SHARED_AREA_SIZE = 32768 };
+#elif KSTUFF_FPKG_P2 || KSTUFF_FSELF_P3
 enum { SHARED_AREA_SIZE = 16384 };
 #else
 enum { SHARED_AREA_SIZE = 8192 };
