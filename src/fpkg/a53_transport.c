@@ -2717,15 +2717,17 @@ int a53_transport_alias_send_1423(const void *request, uint32_t request_size,
         int events = 0;
         memset(&event, 0, sizeof(event));
         if (spin_ms) {
-            /* Diagnostic build: behavior unchanged (overwrite the builder
-             * word for the full spin_ms window), but non-blocking probes
-             * record when the coredump event becomes readable and when the
-             * two-command response header first appears in the DMA buffer. */
+            /* Keep overwriting the builder word until the coredump event is
+             * readable, then for a short grace window so the command-2
+             * response builder has consumed buffer+0x4044.  The old code
+             * spun for the full spin_ms window even though the event was
+             * already readable after ~2.5-2.9 s on 14.23. */
+            const uint64_t grace_ms = 500;
             const uint64_t spin_start = alias_1423_now_ms();
             const uint64_t end = spin_start + spin_ms;
             const struct timespec poll_ts = {0, 0};
-            uint64_t event_ms = 0, resp_hdr_ms = 0, resp_pkt_size = 0, resp_cmds = 0;
-            uint64_t last_poll = 0, last_resp_poll = 0;
+            uint64_t event_ms = 0, last_poll = 0;
+            const char* end_reason = "window";
             do {
                 if (kernel_copyin(&spin_val, buffer + spin_off,
                                   sizeof(spin_val)) != 0)
@@ -2739,19 +2741,9 @@ int a53_transport_alias_send_1423(const void *request, uint32_t request_size,
                         event_ms = now - spin_start;
                     }
                 }
-                if (resp_hdr_ms == 0 && now - last_resp_poll >= 10) {
-                    last_resp_poll = now;
-                    struct deci5s_cmd_hdr response;
-                    if (kernel_copyout(buffer + ALIAS_1423_RESP_OFF, &response,
-                                       sizeof(response)) == 0
-                    && response.header.magic == DECI5S_MAGIC
-                    && response.header.self_size == sizeof(struct deci5s_hdr)
-                    && response.header.packet_size >= sizeof(response)
-                    && response.header.packet_size <= 0x10000U) {
-                        resp_hdr_ms = now - spin_start;
-                        resp_pkt_size = response.header.packet_size;
-                        resp_cmds = response.num_commands;
-                    }
+                if (events != 0 && now - spin_start >= event_ms + grace_ms) {
+                    end_reason = "grace";
+                    break;
                 }
             } while (alias_1423_now_ms() < end);
             const uint64_t spin_end_ms = alias_1423_now_ms() - spin_start;
@@ -2759,14 +2751,10 @@ int a53_transport_alias_send_1423(const void *request, uint32_t request_size,
                 const struct timespec timeout = {15, 0};
                 events = kevent_retry_eintr(kq, NULL, 0, &event, 1, &timeout);
             }
-            const uint64_t done_ms = alias_1423_now_ms() - spin_start;
-            klog_printf("kstuff-ng: DIAG RACE spin_off=0x%x spin_ms=%u event_ms=%lu "
-                        "resp_hdr_ms=%lu resp_pkt=0x%lx resp_cmds=%lu "
-                        "spin_end_ms=%lu done_ms=%lu events=%d\n",
-                        spin_off, (unsigned)spin_ms,
-                        (unsigned long)event_ms, (unsigned long)resp_hdr_ms,
-                        (unsigned long)resp_pkt_size, (unsigned long)resp_cmds,
-                        (unsigned long)spin_end_ms, (unsigned long)done_ms, events);
+            klog_printf("kstuff-ng: DIAG RACE spin_off=0x%x max_ms=%u end=%s "
+                        "event_ms=%lu spin_end_ms=%lu events=%d\n",
+                        spin_off, (unsigned)spin_ms, end_reason,
+                        (unsigned long)event_ms, (unsigned long)spin_end_ms, events);
         } else {
             const struct timespec timeout = {15, 0};
             events = kevent_retry_eintr(kq, NULL, 0, &event, 1, &timeout);
