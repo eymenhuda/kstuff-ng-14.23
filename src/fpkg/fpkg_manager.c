@@ -608,8 +608,9 @@ static int run_install_locked(void)
     result = install_patch();
     clock_gettime(CLOCK_MONOTONIC, &diag_ts1);
     {
-        const uint64_t diag_ms = (uint64_t)(diag_ts1.tv_sec - diag_ts0.tv_sec) * 1000ULL
-                               + (uint64_t)(diag_ts1.tv_nsec - diag_ts0.tv_nsec) / 1000000ULL;
+        const int64_t diag_ns = (int64_t)(diag_ts1.tv_sec - diag_ts0.tv_sec) * 1000000000LL
+                              + (int64_t)(diag_ts1.tv_nsec - diag_ts0.tv_nsec);
+        const uint64_t diag_ms = diag_ns > 0 ? (uint64_t)(diag_ns / 1000000LL) : 0;
         klog_printf("kstuff-ng: DIAG INSTALL result=%d total_ms=%lu\n",
                     result, (unsigned long)diag_ms);
     }
