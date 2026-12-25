@@ -77,16 +77,16 @@ jobs:
           test -s kstuff.elf
           readelf -h kstuff.elf | grep -q 'ELF64'
           mkdir -p dist
-          cp kstuff.elf dist/kstuff.elf
-          (cd dist && sha256sum kstuff.elf > kstuff.elf.sha256)
+          cp kstuff.elf dist/kstuff-ng-fastrace.elf
+          (cd dist && sha256sum kstuff-ng-fastrace.elf > kstuff-ng-fastrace.elf.sha256)
 
       - name: Save build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: kstuff-elf
+          name: kstuff-ng-fastrace-elf
           path: |
-            dist/kstuff.elf
-            dist/kstuff.elf.sha256
+            dist/kstuff-ng-fastrace.elf
+            dist/kstuff-ng-fastrace.elf.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -100,15 +100,15 @@ jobs:
       - name: Download built payload
         uses: actions/download-artifact@v4
         with:
-          name: kstuff-elf
+          name: kstuff-ng-fastrace-elf
           path: dist
 
       - name: Verify downloaded payload
-        run: cd dist && sha256sum --check kstuff.elf.sha256
+        run: cd dist && sha256sum --check kstuff-ng-fastrace.elf.sha256
 
       - name: Attach payload to release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" dist/kstuff.elf dist/kstuff.elf.sha256 --clobber
+        run: gh release upload "$TAG" dist/kstuff-ng-fastrace.elf dist/kstuff-ng-fastrace.elf.sha256 --clobber

@@ -48,7 +48,7 @@ Supported and tested firmware range: **14.00 - 14.42**.
 | **Consoles** | Retail, DevKit and TestKit code paths are present. |
 ## Build
 
-The GitHub Actions workflow builds everything from source (PS5 Payload SDK master `dfcd88c`, SQLite 3.46.1 for PS5, pinned crypto submodules) and produces `kstuff.elf` plus `kstuff.elf.sha256`.
+The GitHub Actions workflow builds everything from source (PS5 Payload SDK master `dfcd88c`, SQLite 3.46.1 for PS5, pinned crypto submodules) and produces `kstuff-ng-fastrace.elf` plus `kstuff-ng-fastrace.elf.sha256`.
 
 Local build requires a PS5 Payload SDK at master `dfcd88c` or newer with SQLite installed (see the workflow steps), then:
 
@@ -58,7 +58,7 @@ cd kstuff-ng-fastrace
 make -j"$(nproc)"
 ```
 
-The output is `kstuff.elf` in the repository root.
+The build output is `kstuff.elf` in the repository root; release assets are published as `kstuff-ng-fastrace.elf` and `kstuff-ng-fastrace.elf.sha256`.
 
 ## Credits
 
