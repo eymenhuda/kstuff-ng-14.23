@@ -145,11 +145,21 @@ static int alias_install_1423(const struct fpkg_msgbuf_address_profile *profile,
                     (unsigned long long)l1);
         return FPKG_PATCH_FAILURE;
     }
-    if (alias_1423_read_u64(ALIAS_1423_L2_TABLE_VA + 0x1C0U * 8U, &buf_desc) != 0 ||
-        (buf_desc & ~ALIAS_1423_UXN_BIT) != 0x78000741ULL ||
-        alias_1423_read_u64(ALIAS_1423_L2_TABLE_VA + 0x1C8U * 8U, &test_desc) != 0 ||
+    /* L2[0x1C0], L2[0x1C8] and L2[0x1C9] are contiguous: read them in one
+     * A53 roundtrip instead of three (~2.9 s saved). */
+    uint64_t l2_entries[0x68U / sizeof(uint64_t)];
+    if (a53_transport_alias_read_1423(ALIAS_1423_L2_TABLE_VA + 0x1C0U * 8U,
+                                      ALIAS_1423_L2_TABLE_VA + 0x1C0U * 8U
+                                          + sizeof(l2_entries),
+                                      l2_entries, sizeof(l2_entries)) != 0) {
+        klog_printf("kstuff-ng: fpkg: [!] alias-1423 L2 table read failed\n");
+        return FPKG_PATCH_FAILURE;
+    }
+    buf_desc = l2_entries[0];
+    test_desc = l2_entries[0x40U / 8U];
+    exec_desc = l2_entries[0x48U / 8U];
+    if ((buf_desc & ~ALIAS_1423_UXN_BIT) != 0x78000741ULL ||
         (test_desc & ~ALIAS_1423_UXN_BIT) != ALIAS_1423_STOCK_TEST ||
-        alias_1423_read_u64(ALIAS_1423_L2_TABLE_VA + 0x1C9U * 8U, &exec_desc) != 0 ||
         (exec_desc & ~ALIAS_1423_UXN_BIT) != ALIAS_1423_STOCK_EXEC) {
         klog_printf("kstuff-ng: fpkg: [!] alias-1423 L2 table is not stock: "
                     "buf=0x%llx test=0x%llx exec=0x%llx\n",
@@ -303,18 +313,9 @@ static int alias_install_1423(const struct fpkg_msgbuf_address_profile *profile,
                 klog_printf("kstuff-ng: fpkg: [!] alias-1423 dispatch gate race failed\n");
                 return FPKG_PATCH_REBOOT_REQUIRED;
             }
-            /* The gate write now goes through the cacheable 0x79800000 alias,
-             * so the low-VA readback and the A53 dispatcher see the new entry
-             * without relying on a cache eviction read. */
-            {
-                uint8_t evict[16];
-                if (a53_transport_alias_read_1423(0x88100000ULL,
-                                                  0x88271140ULL, evict,
-                                                  sizeof(evict)) != 0) {
-                    klog_printf("kstuff-ng: fpkg: [!] alias-1423 cache eviction read failed\n");
-                    return FPKG_PATCH_REBOOT_REQUIRED;
-                }
-            }
+            /* The gate write goes through the cacheable 0x79800000 alias, so
+             * the low-VA readback and the A53 dispatcher see the new entry
+             * without the old 1.5 MB cache-eviction read (~2.9 s). */
             memset(gate, 0, sizeof(gate));
             if (a53_transport_alias_read_1423(0x11F2A0ULL, ALIAS_1423_LANDING,
                                               gate, sizeof(gate)) != 0)

@@ -2722,7 +2722,7 @@ int a53_transport_alias_send_1423(const void *request, uint32_t request_size,
              * response builder has consumed buffer+0x4044.  The old code
              * spun for the full spin_ms window even though the event was
              * already readable after ~2.5-2.9 s on 14.23. */
-            const uint64_t grace_ms = 500;
+            const uint64_t grace_ms = 300;
             const uint64_t spin_start = alias_1423_now_ms();
             const uint64_t end = spin_start + spin_ms;
             const struct timespec poll_ts = {0, 0};
