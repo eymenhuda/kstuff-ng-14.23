@@ -43,7 +43,7 @@ Supported and tested firmware range: **14.00 - 14.42**.
 | Scope | Status |
 | :--- | :--- |
 | **PS5 14.00 - 14.42 (no-TF)** | Tested and working across the 14.00 - 14.42 range: FPKG patch installation, PS5 title launch and legacy PS4 FPKG launch. |
-| **Build profiles** | Firmware profiles for 14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42 are included. |
+| **Build profiles** | Firmware profiles across the 14.00 - 14.42 range are included. |
 | **Older firmware (1.00 - 13.60)** | Historical upstream kstuff-ng paths remain in the codebase; not verified by this fork. |
 | **Consoles** | Retail, DevKit and TestKit code paths are present. |
 ## Build
@@ -62,7 +62,7 @@ The output is `kstuff.elf` in the repository root.
 
 ## Credits
 
-This repository is a fork of **[Fenix46/kstuff-ng-14.23](https://github.com/Fenix46/kstuff-ng-14.23)**. Thank you to **Fenix46** - on behalf of the whole community - for the 14.23 no-TF work, PS4 FPKG support, 14.40/14.42 support, alias-L2 bootstrap and continued maintenance.
+This repository is a fork of **[Fenix46/kstuff-ng-14.23](https://github.com/Fenix46/kstuff-ng-14.23)**. Thank you to **Fenix46** - on behalf of the whole community - for the no-TF work, PS4 FPKG support, 14.40/14.42 support, alias-L2 bootstrap and continued maintenance.
 
 Thanks also to:
 
