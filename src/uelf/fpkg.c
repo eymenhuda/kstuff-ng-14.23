@@ -91,8 +91,37 @@ static void reset_fpkg_transient_state(void)
 #define FPKG_PFS_PLAINTEXT_XTS_HANDLE  (UINT32_MAX - 2u)
 #define FPKG_PFS_PLAINTEXT_CMAC_HANDLE (UINT32_MAX - 3u)
 
-#define IDX_TO_HANDLE(x) (0x13374100 | ((uint8_t)((x)+1)))
-#define HANDLE_TO_IDX(x) ((((x) & 0xffffff00) == 0x13374100 ? ((int)(uint8_t)(x)) : (int)0) - 1)
+/*
+ * Legacy verifySuperBlock resumes at the mailbox return, so the kernel's
+ * registerMountKey() inserts the returned handles into a global mount-key
+ * RB tree keyed by handle alone.  ClearKey (which would erase them) is
+ * emulated, so reusing the same 0x13374100|idx handles on the next mount
+ * makes registerMountKey() fail with EEXIST (-17).  Stamp each pair with a
+ * fresh generation in the middle bytes: the top byte stays 0x13 and the low
+ * byte stays the fake-key index.
+ */
+static uint32_t s_fpkg_handle_generation;
+
+static uint32_t fpkg_next_handle_generation(void)
+{
+    uint32_t g = __atomic_load_n(&s_fpkg_handle_generation, __ATOMIC_RELAXED);
+    if(!g)
+    {
+        g = (uint32_t)(uelf_rdtsc() >> 16);
+        if(!g)
+            g = 1;
+    }
+    g = (g + 1) & 0xffffu;
+    if(!g)
+        g = 1;
+    __atomic_store_n(&s_fpkg_handle_generation, g, __ATOMIC_RELAXED);
+    return g;
+}
+
+#define IDX_TO_HANDLE(x) (0x13000000u \
+    | ((__atomic_load_n(&s_fpkg_handle_generation, __ATOMIC_RELAXED) & 0xffffu) << 8) \
+    | (uint32_t)(uint8_t)((x)+1))
+#define HANDLE_TO_IDX(x) ((((uint32_t)(x) & 0xff000000u) == 0x13000000u ? ((int)(uint8_t)(x)) : (int)0) - 1)
 
 static const uint8_t fpkg_plaintext_seed_marker[16] =
     "PPRPLAIN-NOAUTH!";
@@ -1877,6 +1906,7 @@ int try_handle_fpkg_mailbox(uint64_t* regs, uint64_t lr)
         uint8_t ek[32] = {}, sk[32] = {};
         if(pfs_derive_fake_keys(eekpfs, crypt_seed, ek, sk))
         {
+            (void)fpkg_next_handle_generation();
             int key1 = register_fake_key(ek);
             if(key1 >= 0)
             {
@@ -2836,6 +2866,7 @@ static uint64_t fpkg_p2_emulate_verify_image(uint64_t* regs)
             KLOGK(KLOGK_URGENT, "P2 native key derive failed cid=%s", cid_text);
             return FPKG_P2_FAIL_NATIVE_KEY;
         }
+        (void)fpkg_next_handle_generation();
         fake_xts = register_fake_key(ek);
         if(fake_xts < 0)
             return FPKG_P2_FAIL_NATIVE_KEY;
@@ -3016,6 +3047,7 @@ static uint64_t fpkg_p2_emulate_verify_superblock(uint64_t* regs)
     }
     if(candidate < 0)
         return FPKG_P2_FAIL_SUPER_DERIVE;
+    (void)fpkg_next_handle_generation();
     int key1 = register_fake_key(ek);
     if(key1 < 0)
         return FPKG_P2_FAIL_SUPER_KEYS;
