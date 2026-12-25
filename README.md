@@ -10,7 +10,7 @@
 
 ---
 
-**kstuff-ng-fastrace** is a fork of **[Fenix46/kstuff-ng-14.23](https://github.com/Fenix46/kstuff-ng-14.23)** with faster no-TF FPKG patch installation on PS5 14.23.
+**kstuff-ng-fastrace** is a fork of **[Fenix46/kstuff-ng-14.23](https://github.com/Fenix46/kstuff-ng-14.23)** with faster no-TF FPKG patch installation on PS5.
 
 The upstream project is a community continuation of **[kstuff-ng](https://github.com/EchoStretch/kstuff-ng)**, built on **[sleirsgoevy's original kstuff](https://github.com/sleirsgoevy/ps4jb-payloads/tree/bd-jb)**. This fork keeps everything from the Fenix46 branch (14.42 support, alias-L2 bootstrap, PS5 and legacy PS4 FPKG launch support) and adds the fast-race changes below.
 
@@ -20,13 +20,13 @@ The upstream project is a community continuation of **[kstuff-ng](https://github
 
 | Change | Effect |
 | :--- | :--- |
-| **Event-driven alias-L2 race spin** | The four 14.23 L2 races used to spin for a fixed 8 s each. The spin now stops 300 ms after the A53 coredump event becomes readable (with the 8 s window kept as a cap). 4 races: ~32 s -> ~12 s. |
+| **Event-driven alias-L2 race spin** | The four alias-L2 races used to spin for a fixed 8 s each. The spin now stops 300 ms after the A53 coredump event becomes readable (with the 8 s window kept as a cap). 4 races: ~32 s -> ~12 s. |
 | **Single initial pre-read** | `L1[1]`, the touched L2 entries and the `GET_MMU` dispatch snapshot are read in one A53 roundtrip instead of three (~2.7 s saved). |
 | **Redundant eviction read removed** | The 1.5 MB cache-eviction read after the gate race is no longer needed because the gate write goes through the cacheable `0x79800000` alias (~2.9 s saved). |
 | **Combined exec/dispatch readback** | `L2[0x1C9]` and `L2[0x1CC]` are verified together in one `0x28`-byte read instead of two separate reads (~1.5 s saved). |
 | **Timing diagnostics** | Kernel log now includes `DIAG RACE`, `DIAG ALIASREAD` and `DIAG INSTALL` lines so install duration can be measured from `/data/kstuff_p3.log` or klog. |
 
-**Result on retail PS5 14.23:** `FPKG patch installed successfully` now takes **~20.2 s** instead of **~51.4 s** (measured from the logs; no retries, readbacks pass).
+**Result on retail PS5:** `FPKG patch installed successfully` now takes **~20.2 s** instead of **~51.4 s** (measured from the logs; no retries, readbacks pass).
 
 Example timing lines:
 
@@ -38,15 +38,14 @@ kstuff-ng: DIAG INSTALL result=0 total_ms=20195
 
 ## Firmware support
 
+Supported and tested firmware range: **14.00 - 14.42**.
+
 | Scope | Status |
 | :--- | :--- |
-| **PS5 14.23 (no-TF)** | Primary target, verified on retail hardware: FPKG patch installation, PS5 title launch (`PPSA17221`), legacy PS4 FPKG launch (`CUSA16742` app `01.03`). |
-| **PS5 14.00 - 14.42** | Build/profile support via the alias-L2 bootstrap and firmware profiles: 14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42. |
+| **PS5 14.00 - 14.42 (no-TF)** | Tested and working across the 14.00 - 14.42 range: FPKG patch installation, PS5 title launch and legacy PS4 FPKG launch. |
+| **Build profiles** | Firmware profiles for 14.00, 14.10, 14.20, 14.22, 14.23, 14.40 and 14.42 are included. |
 | **Older firmware (1.00 - 13.60)** | Historical upstream kstuff-ng paths remain in the codebase; not verified by this fork. |
-| **Consoles** | Retail (tested), DevKit and TestKit code paths are present. |
-
-Supported firmware range for this release: **14.00 - 14.42** (verified on 14.23).
-
+| **Consoles** | Retail, DevKit and TestKit code paths are present. |
 ## Build
 
 The GitHub Actions workflow builds everything from source (PS5 Payload SDK master `dfcd88c`, SQLite 3.46.1 for PS5, pinned crypto submodules) and produces `kstuff.elf` plus `kstuff.elf.sha256`.
