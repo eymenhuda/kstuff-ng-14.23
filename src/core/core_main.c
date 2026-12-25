@@ -3023,7 +3023,7 @@ int core_main(void* ds, int a, int b, uintptr_t c, uintptr_t d)
     }
 #endif
 #endif
-    notify("Welcome To kstuff-ng-fastrace 0.1.3\nPlayStation 5 FW: %x.%02x (%s)\nHistorical kstuff-ng creators & maintainers: EchoStretch, Drakmor, Pharaoh2k, ArkSama, Fuuko\nMaintained by Fenix46 and BreadJS",
+    notify("Welcome To kstuff-ng-fastrace 1.0\nPlayStation 5 FW: %x.%02x (%s)\nHistorical kstuff-ng creators & maintainers: EchoStretch, Drakmor, Pharaoh2k, ArkSama, Fuuko\nMaintained by Fenix46 and BreadJS",
            (unsigned int)(fwver >> 8), (unsigned int)(fwver & 0xFF), console_type);
     return 0;
 }
