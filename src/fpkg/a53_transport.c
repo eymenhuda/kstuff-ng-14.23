@@ -2746,13 +2746,8 @@ int a53_transport_alias_send_1423(const void *request, uint32_t request_size,
                                        sizeof(response)) == 0
                     && response.header.magic == DECI5S_MAGIC
                     && response.header.self_size == sizeof(struct deci5s_hdr)
-                    && response.header.src == DECI5S_DST_MP4
-                    && response.header.dst == DECI5S_SRC_KERNEL
-                    && response.header.protocol_id == DECI5S_PROTO_SDBGP
                     && response.header.packet_size >= sizeof(response)
-                    && response.header.packet_size <= 0x10000U
-                    && response.dcmp == DECI5S_DCMP
-                    && response.num_commands == 2) {
+                    && response.header.packet_size <= 0x10000U) {
                         resp_hdr_ms = now - spin_start;
                         resp_pkt_size = response.header.packet_size;
                         resp_cmds = response.num_commands;
